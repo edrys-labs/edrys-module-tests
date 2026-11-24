@@ -36,7 +36,7 @@ async function setup(browser: Browser, stationConfig: object, options: { student
   const created = await createClass(browser, prepareWith(true))
   teacher = created.teacher
   classUrl = created.classUrl
-  await setModules(teacher, [{ url: moduleUrl(MODULE), stationConfig }])
+  await setModules(teacher, [{ url: moduleUrl(MODULE, '', { secure: true }), stationConfig }])
   station = await openStation(teacher, classUrl)
   if (options.student !== false) student = await addStudent(browser)
 }

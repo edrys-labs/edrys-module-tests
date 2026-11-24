@@ -1,5 +1,5 @@
 import { BrowserContext, Frame } from '@playwright/test'
-import { MODULE_ORIGIN } from './modules'
+import { MODULE_ORIGIN, SECURE_MODULE_ORIGIN } from './modules'
 
 /**
  * Fake cameras and a microphone for module iframes: `getUserMedia` and
@@ -37,23 +37,27 @@ export interface FakeMediaOptions {
 /** Context hook: install the fake in every module iframe of this context. */
 export async function installFakeMedia(context: BrowserContext, options: FakeMediaOptions = {}) {
   const cameras = (options.cameras || ['red']).map((c) => [...COLORS[c]])
-  await context.addInitScript(fakeMedia, { moduleOrigin: MODULE_ORIGIN, cameras, blocked: options.blocked || null })
+  await context.addInitScript(fakeMedia, {
+    moduleOrigins: [MODULE_ORIGIN, SECURE_MODULE_ORIGIN],
+    cameras,
+    blocked: options.blocked || null,
+  })
 }
 
 // Runs in the page; must be self-contained.
 function fakeMedia({
-  moduleOrigin,
+  moduleOrigins,
   cameras,
   blocked,
 }: {
-  moduleOrigin: string
+  moduleOrigins: string[]
   cameras: number[][]
   blocked: string | null
 }) {
-  if (location.origin !== moduleOrigin) return
-  // Modules are served from http://e2e-module.test, which is not a secure
-  // context, so the browser leaves out navigator.mediaDevices. Published
-  // modules run on https, where it exists.
+  if (!moduleOrigins.includes(location.origin)) return
+  // On http://e2e-module.test, which is not a secure context, the browser
+  // leaves out navigator.mediaDevices. Published modules run on https, where
+  // it exists.
   if (!navigator.mediaDevices) {
     Object.defineProperty(Navigator.prototype, 'mediaDevices', {
       value: new EventTarget(),

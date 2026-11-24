@@ -1,5 +1,5 @@
 import { BrowserContext } from '@playwright/test'
-import { MODULE_ORIGIN } from './modules'
+import { MODULE_ORIGIN, SECURE_MODULE_ORIGIN } from './modules'
 
 /**
  * Keep WebRTC between the test browsers on this machine, so media connections
@@ -21,12 +21,12 @@ import { MODULE_ORIGIN } from './modules'
 
 /** Context hook: no STUN/TURN servers in module frames. */
 export async function installLocalWebRTC(context: BrowserContext) {
-  await context.addInitScript(localIce, MODULE_ORIGIN)
+  await context.addInitScript(localIce, [MODULE_ORIGIN, SECURE_MODULE_ORIGIN])
 }
 
 // Runs in the page; must be self-contained. Host candidates only.
-function localIce(moduleOrigin: string) {
-  if (location.origin !== moduleOrigin || !window.RTCPeerConnection) return
+function localIce(moduleOrigins: string[]) {
+  if (!moduleOrigins.includes(location.origin) || !window.RTCPeerConnection) return
   const Original = window.RTCPeerConnection
   class LocalPeerConnection extends Original {
     constructor(config: RTCConfiguration = {}) {

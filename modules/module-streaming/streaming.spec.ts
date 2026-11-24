@@ -116,7 +116,7 @@ test.describe('module-streaming', () => {
     classUrl = created.classUrl
     await setModules(
       teacher,
-      stationConfigs.map((stationConfig) => ({ url: moduleUrl(MODULE), stationConfig }))
+      stationConfigs.map((stationConfig) => ({ url: moduleUrl(MODULE, '', { secure: true }), stationConfig }))
     )
     station = await openStation(teacher, classUrl)
     if (options.student !== false) student = await addStudent(browser)
@@ -129,7 +129,7 @@ test.describe('module-streaming', () => {
     return s
   }
 
-  const hasModule = (s: Session) => s.page.frames().some((f) => f.url().startsWith(moduleUrl(MODULE)))
+  const hasModule = (s: Session) => s.page.frames().some((f) => f.url().startsWith(moduleUrl(MODULE, '', { secure: true })))
 
   /**
    * Reload the station window the way a user does. Students in its room stay
@@ -399,7 +399,7 @@ test.describe('module-streaming', () => {
     test.skip(browserName === 'webkit', NO_WEBKIT_VIDEO)
     const [A, B] = ['Microscope left', 'Microscope right']
     await setup(browser, [{ streamName: A }, { streamName: B }], { station: { cameras: ['red', 'blue'] } })
-    const prefix = moduleUrl(MODULE)
+    const prefix = moduleUrl(MODULE, '', { secure: true })
     const frames = async (s: Session) => {
       let found: Frame[] = []
       await expect

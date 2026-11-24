@@ -1,4 +1,5 @@
 import { BrowserContext, WebSocketRoute } from '@playwright/test'
+import { createHash } from 'crypto'
 
 /**
  * A fake of the Edrys WebSocket stream relay (`websocket-server`, endpoint
@@ -11,11 +12,16 @@ import { BrowserContext, WebSocketRoute } from '@playwright/test'
  *   relay.rooms()                      // roomId -> { source, viewers, chunks }
  *
  * Same protocol as websocket-server/src/stream-utils.js: a source sends
- * `register-source` (roomId, mimeType) and then binary chunks; a viewer sends
- * `join-room`. Viewers get `source-available` (with the mimeType) when a source
- * registers or when they join a room that has one; the source gets
- * `viewer-joined` so it restarts its recorder. Chunks go to every viewer of
- * the source's room.
+ * `register-source` (roomId, sourceKey, mimeType) and then binary chunks; a
+ * viewer sends `join-room`. A registration whose roomId is not the hex SHA-256
+ * of its sourceKey gets an `error`. Viewers get `source-available` (with the
+ * mimeType) when a source registers or when they join a room that has one; the
+ * source gets `viewer-joined` so it restarts its recorder. Chunks go to every
+ * viewer of the source's room.
+ *
+ * The url is wss: edrys.js hashes the source key with crypto.subtle, so the
+ * websocket method needs the module on https (moduleUrl(…, { secure: true })),
+ * and an https frame may not open a ws:// socket to another host.
  */
 
 interface Socket {
@@ -26,7 +32,7 @@ interface Socket {
 }
 
 export class FakeStreamRelay {
-  readonly url = 'ws://stream-relay.e2e.test/stream'
+  readonly url = 'wss://stream-relay.e2e.test/stream'
   private sockets = new Set<Socket>()
   private sources = new Map<string, Socket>()
   private chunks = new Map<string, number>()
@@ -72,6 +78,11 @@ export class FakeStreamRelay {
         return
       }
       if (data.type === 'register-source' && data.roomId) {
+        const key = typeof data.sourceKey === 'string' ? data.sourceKey : ''
+        if (data.roomId !== createHash('sha256').update(key).digest('hex')) {
+          this.json(socket, { type: 'error', message: 'sourceKey does not match the room ID' })
+          return
+        }
         socket.isSource = true
         socket.roomId = data.roomId
         socket.mimeType = data.mimeType
