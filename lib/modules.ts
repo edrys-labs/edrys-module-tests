@@ -89,6 +89,21 @@ export async function setClassroomTheme(s: Session, theme: 'light' | 'dark') {
   await s.page.emulateMedia({ colorScheme: theme })
 }
 
+/**
+ * Pick `language` in the user menu, as a user does; edrys.js then passes it to every module
+ * (`<html lang>`, `Edrys.language`, `Edrys.onLanguage`).
+ */
+export async function setUserLanguage(s: Session, language: string) {
+  // sessions start in English, so the menu button has its English name
+  await s.page.getByRole('button', { name: 'User menu' }).click()
+  await s.page.locator('#user-menu-language').selectOption(language)
+  await s.page.keyboard.press('Escape')
+}
+
+/** The language edrys.js has put on the module's `<html lang>`. */
+export const moduleLanguage = (frame: Frame) =>
+  frame.evaluate(() => document.documentElement.lang).catch(() => '')
+
 /** The theme edrys.js has put on the module's `<html>` (undefined before the first update). */
 export const moduleTheme = (frame: Frame) =>
   frame.evaluate(() => document.documentElement.dataset.theme).catch(() => undefined)

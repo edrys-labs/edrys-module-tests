@@ -13,10 +13,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { setUsername } from '../../lib/edrys'
 
@@ -384,6 +386,27 @@ test.describe('module-monaco-editor', () => {
       await expect.poll(editorBackground).toBe(THEME_BACKGROUND[theme])
     }
     expect(await code(t)).toBe(CODE)
+  })
+
+  test("the controls follow the user's language, for that user only", async ({ browser }) => {
+    await start(browser, withConfig({ ...SHARED, value: CODE }))
+    const t = await ready(teacher!)
+    const stu = await ready(student!)
+    await expect(syncBadge(t)).toHaveText('shared')
+
+    await setUserLanguage(teacher!, 'de')
+    await expect.poll(() => moduleLanguage(t)).toBe('de')
+    await expect(t.locator('#btn-execute')).toHaveText('Ausführen')
+    await expect(t.locator('#btn-reset')).toHaveText('Zurücksetzen')
+    await expect(syncBadge(t)).toHaveText('geteilt')
+    await expect(languageSelect(t)).toHaveAttribute('aria-label', 'Sprache')
+
+    // a new page gets the language with its first update (not ready(): the app is German now)
+    await teacher!.page.reload()
+    await expect(syncBadge(await moduleFrame(teacher!, MODULE))).toHaveText('geteilt', { timeout: 30_000 })
+
+    await expect(syncBadge(stu)).toHaveText('shared')
+    await expect(execute(stu)).toBeVisible()
   })
 
   test('a config saved with the settings form does what the teacher ticked', async ({ browser }) => {
