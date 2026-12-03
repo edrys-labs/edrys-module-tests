@@ -1,6 +1,15 @@
 import { Browser, BrowserContext, Frame, expect, test } from '@playwright/test'
 import { Session, closeSessions, createClass, enterRoom, joinClass, openStation, setModules, stationRoom } from '../../lib/edrys'
-import { THEME_BACKGROUND, moduleBackground, moduleTheme, moduleUrl, serveModules, setClassroomTheme } from '../../lib/modules'
+import {
+  THEME_BACKGROUND,
+  moduleBackground,
+  moduleLanguage,
+  moduleTheme,
+  moduleUrl,
+  serveModules,
+  setClassroomTheme,
+  setUserLanguage,
+} from '../../lib/modules'
 import { installFakePyxterm, pty } from '../../lib/fake-pyxterm'
 import { terminalSize, terminalText } from '../../lib/xterm'
 import {
@@ -332,5 +341,23 @@ test.describe('module-pyxtermjs', () => {
       await expect.poll(() => moduleBackground(stu)).toBe(THEME_BACKGROUND[theme])
       await expect.poll(xterm).toBe(theme === 'dark' ? '#14171c' : '#1b2029')
     }
+  })
+
+  test("the status and the module's notices follow the user's language, for that user only", async ({ browser }) => {
+    const { st, stu } = await setup(browser, { server: SERVER, enable: { student: false, teacher: false } })
+    await expect(badge(stu)).toHaveText('connected', { timeout: JOIN })
+
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+    await expect(badge(stu)).toHaveText('verbunden')
+
+    // a notice written after the switch is in German
+    await typeInto(stu, 'echo off')
+    await expect.poll(() => terminalText(stu), { timeout: SYNC }).toContain(
+      'Tippen ist für Studierende an dieser Station nicht freigegeben.'
+    )
+
+    await expect(badge(st)).toHaveText('connected')
+    await expect(checkbox(st, 'student')).toBeVisible()
   })
 })
