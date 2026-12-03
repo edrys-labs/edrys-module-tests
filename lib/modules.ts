@@ -168,13 +168,6 @@ export async function revealModuleTop(frame: Frame) {
   })
 }
 
-/**
- * The session's iframe of module `name`. Re-resolved each call: frames die on reload and room change.
- *
- * Modules with `<meta name="fetch" content="true">` or a YAML entry point are inlined by edrys-Lite as a
- * `data:` URL, so their frame URL does not start with the module URL. For those, pass `inline`: text that
- * occurs in the module's HTML (e.g. a string from its script), which identifies the `data:` frame.
- */
 // The HTML of a data: URL; a malformed one decodes to ''.
 function decodeData(url: string): string {
   try {
@@ -184,6 +177,13 @@ function decodeData(url: string): string {
   }
 }
 
+/**
+ * The session's iframe of module `name`. Re-resolved each call: frames die on reload and room change.
+ *
+ * Modules with `<meta name="fetch" content="true">` or a YAML entry point are inlined by edrys-Lite as a
+ * `data:` URL, so their frame URL does not start with the module URL. For those, pass `inline`: text that
+ * occurs in the module's HTML (e.g. a string from its script), which identifies the `data:` frame.
+ */
 export async function moduleFrame(s: Session, name: string, timeout = 30_000, inline?: string): Promise<Frame> {
   const prefixes = [moduleUrl(name), moduleUrl(name, '', { secure: true })]
   // edrys-Lite percent-encodes the inlined HTML as UTF-8
