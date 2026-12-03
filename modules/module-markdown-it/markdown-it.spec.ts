@@ -5,10 +5,12 @@ import {
   codeThemes,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -271,6 +273,24 @@ test.describe('module-markdown-it', () => {
     await expect(stu.locator('.error')).toContainText('Markdown-IT could not render the content')
     await expect(stu.locator('body')).not.toContainText('Loading…')
   })
+
+  for (const entry of ['index.html', 'module.yaml']) {
+    test(`${entry}: the error message follows the user's language`, async ({ browser }) => {
+      await setModules(teacher!, [{ url: moduleUrl(MODULE, entry), config: { content: '# Task' } }])
+      student = await joinClass(browser, classUrl, async (context) => {
+        await prepare(context)
+        await context.route('https://cdn.jsdelivr.net/npm/markdown-it-textual-uml@*/**', (route) => route.abort())
+      })
+      const stu = await ready(student)
+      await expect(stu.locator('.error')).toContainText('Markdown-IT could not render the content')
+
+      await setUserLanguage(student, 'de')
+      await expect.poll(() => moduleLanguage(stu)).toBe('de')
+      await expect(stu.locator('.error')).toContainText('Markdown-IT konnte den Inhalt nicht darstellen')
+      // the reason stays in the message
+      await expect(stu.locator('.error')).toContainText('cdn.jsdelivr.net')
+    })
+  }
 
   test('the YAML declaration renders the same content', async ({ browser }) => {
     await setModules(teacher!, [
