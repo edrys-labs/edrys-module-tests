@@ -6,9 +6,11 @@ import {
   moduleFrame,
   moduleTheme,
   moduleUrl,
+  moduleLanguage,
   revealModuleTop,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { setUsername } from '../../lib/edrys'
 
@@ -442,6 +444,23 @@ test.describe('module-quill', () => {
       await expect(t.locator(`.ql-toolbar button.ql-${name}`)).toHaveCount(0)
     }
     await expect(t.locator('.ql-toolbar .ql-picker')).toHaveCount(0)
+  })
+
+  test("the toolbar, badge and placeholder follow the user's language", async ({ browser }) => {
+    await start(browser)
+    const stu = await ready(student!)
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+
+    await expect(stu.locator('.ql-toolbar .edrys-pill')).toHaveText('geteilt')
+    await expect(editor(stu)).toHaveAttribute('data-placeholder', 'Gemeinsam losschreiben...')
+    await expect(stu.locator('.ql-toolbar button.ql-bold')).toHaveAttribute('title', /^Fett \((Ctrl\+|⌘)B\)$/)
+    // Quill's own picker texts come from CSS
+    const small = () =>
+      stu.evaluate(
+        () => getComputedStyle(document.querySelector('.ql-picker.ql-size .ql-picker-item[data-value=small]')!, '::before').content
+      )
+    await expect.poll(small).toBe('"Klein"')
   })
 
   test("the others' cursors are shown with their name, and go away when they leave", async ({ browser }) => {

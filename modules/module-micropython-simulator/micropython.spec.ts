@@ -4,10 +4,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -376,6 +378,20 @@ test.describe('module-micropython-simulator', () => {
     await expect(stdout(t)).toContainText('T 40', { timeout: SYNC })
     await expect(stdout(stu)).toContainText('T 21', { timeout: SYNC })
     await expect(sensor(stu, 'temperature').locator('input')).toHaveValue('21')
+  })
+
+  test("the controls follow the user's language", async () => {
+    await setup(teacher!)
+    const t = await ready(teacher!)
+    await expect(badge(t)).toHaveText('idle')
+
+    await setUserLanguage(teacher!, 'de')
+    await expect.poll(() => moduleLanguage(t)).toBe('de')
+    await expect(t.locator('#send')).toHaveText('Senden')
+    await expect(badge(t)).toHaveText('bereit')
+    await expect(stdout(t)).toHaveText(
+      'Warte auf Code aus einem Editor-Modul (Betreff execute). Programme für den Calliope mini 3 beginnen mit from calliopemini import *.'
+    )
   })
 
   test("the module follows the classroom's light or dark theme, the terminal stays dark", async () => {

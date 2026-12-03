@@ -14,10 +14,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { FakeLightServer } from '../../lib/fake-lights'
 
@@ -143,6 +145,18 @@ test.describe('station-lights-module', () => {
       await expect.poll(() => moduleBackground(st)).toBe(THEME_BACKGROUND[theme])
     }
     await expect(light(st)).toHaveText('off')
+  })
+
+  test("the module follows the user's language", async () => {
+    const st = await ready(station!)
+    await expect(light(st)).toHaveText('off')
+
+    await setUserLanguage(station!, 'de')
+    await expect.poll(() => moduleLanguage(st)).toBe('de')
+    await expect(st.locator('header .label')).toHaveText('Licht')
+    // set from the script, so drawn again on the change
+    await expect(light(st)).toHaveText('aus')
+    await expect(st.locator('#users-label')).toHaveText('Personen in dieser Station')
   })
 
   test("a student in another station does not switch this station's light on", async () => {

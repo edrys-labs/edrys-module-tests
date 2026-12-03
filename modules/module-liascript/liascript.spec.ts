@@ -13,11 +13,13 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   servePublished,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -217,6 +219,19 @@ test.describe('module-liascript', () => {
       await expect.poll(() => moduleTheme(frame)).toBe(theme)
       await expect.poll(() => moduleBackground(frame)).toBe(THEME_BACKGROUND[theme])
     }
+  })
+
+  test("the module's messages follow the user's language", async ({ browser }) => {
+    await setModules(teacher!, [{ url: ENTRY, config: { player: 'not a url', content: '# x' } }])
+    student = await addStudent(browser, classUrl)
+    await expect(await message(student)).toContainText('The player setting is not a URL', { timeout: SYNC })
+
+    await setUserLanguage(student, 'de')
+    await expect.poll(async () => moduleLanguage(await moduleFrame(student!, MODULE))).toBe('de')
+    // drawn again, with the setting still in it
+    await expect(await message(student)).toHaveText(
+      'Die Player-Einstellung ist keine URL: not a url. Korrigiere oder leere sie in den Moduleinstellungen.'
+    )
   })
 
   test('while LiaScript loads, the module says so', async ({ browser }) => {

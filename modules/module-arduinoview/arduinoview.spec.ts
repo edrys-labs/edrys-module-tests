@@ -14,11 +14,13 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   servePublished,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { installFakeSerial, serial } from '../../lib/fake-serial'
 
@@ -303,6 +305,20 @@ test.describe('module-arduinoview', () => {
     }
     // switching keeps the GUI
     await expect(sandbox(stu).locator('#_SD_GO')).toHaveValue('Start')
+  })
+
+  test("the state and controls follow the user's language, for that user only", async () => {
+    const st = await ready(station!)
+    const stu = await ready(student!)
+    await expect(badge(stu)).toHaveText('not connected')
+
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+    await expect(badge(stu)).toHaveText('nicht verbunden')
+    await expect(placeholder(stu)).toHaveText('Warte, bis die Station einen Arduino verbindet…')
+    await expect(stu.locator('#reload')).toHaveText('Neu laden')
+
+    await expect(badge(st)).toHaveText('not connected')
   })
 
   test("the station's Reload asks the Arduino for its GUI again", async () => {

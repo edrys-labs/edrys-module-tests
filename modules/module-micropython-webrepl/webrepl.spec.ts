@@ -15,11 +15,13 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   revealModuleTop,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { FakeWebRepl } from '../../lib/fake-webrepl'
 import { terminalText } from '../../lib/xterm'
@@ -464,6 +466,20 @@ test.describe('module-micropython-webrepl', () => {
       await expect.poll(() => board.connections, { timeout: SYNC }).toBe(2)
       await expect(button(st)).toHaveText('Disconnect', { timeout: SYNC })
     })
+    test("the status follows the user's language, for that user only", async () => {
+      const st = await ready(station!)
+      const stu = await ready(student!)
+
+      await setUserLanguage(student!, 'de')
+      await expect.poll(() => moduleLanguage(stu)).toBe('de')
+      await expect(badge(stu)).toHaveText('nicht verbunden')
+
+      // the station's connection reaches the student in German
+      await clickConnect(st)
+      await expect(badge(st)).toHaveText('connected', { timeout: SYNC })
+      await expect(badge(stu)).toHaveText('verbunden', { timeout: SYNC })
+    })
+
     test("the module follows the classroom's light or dark theme, the terminal stays dark", async () => {
       const stu = await ready(student!)
       // xterm draws in the colour of its theme option

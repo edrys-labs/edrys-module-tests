@@ -4,11 +4,13 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   revealModuleTop,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -477,6 +479,21 @@ test.describe('module-blockly-micropython', () => {
       await expect.poll(workspace).toBe(theme === 'dark' ? '#20252d' : '#ffffff')
       expect(await codeBackground()).not.toBe('')
     }
+    expect(await code(t)).toBe(START)
+  })
+
+  test("the controls, toolbox and Blockly's menus follow the user's language; the program stays", async () => {
+    await addModule(teacher!, { code: START })
+    const t = await ready(teacher!)
+    await expect(status(t)).toHaveText('Saved')
+
+    await setUserLanguage(teacher!, 'de')
+    await expect.poll(() => moduleLanguage(t)).toBe('de')
+    await expect(t.locator('#run')).toHaveText('Ausführen')
+    // set from JavaScript, so drawn again on the switch
+    await expect(status(t)).toHaveText('Gespeichert')
+    await expect.poll(() => categories(t)).toContain('Anzeige')
+    await expect.poll(() => t.evaluate(() => (window as any).Blockly.Msg.DELETE_BLOCK)).toBe('Baustein löschen')
     expect(await code(t)).toBe(START)
   })
 })

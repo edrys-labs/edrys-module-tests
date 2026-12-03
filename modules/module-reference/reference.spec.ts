@@ -1,6 +1,16 @@
 import { Browser, BrowserContext, Frame, Locator, expect, test } from '@playwright/test'
 import { Session, closeSessions, closeSideMenu, createClass, joinClass, openStation, setModules } from '../../lib/edrys'
-import { THEME_BACKGROUND, moduleBackground, moduleFrame, moduleTheme, moduleUrl, serveModules, setClassroomTheme } from '../../lib/modules'
+import {
+  THEME_BACKGROUND,
+  moduleBackground,
+  moduleFrame,
+  moduleLanguage,
+  moduleTheme,
+  moduleUrl,
+  serveModules,
+  setClassroomTheme,
+  setUserLanguage,
+} from '../../lib/modules'
 import { setUsername } from '../../lib/edrys'
 
 /**
@@ -117,6 +127,17 @@ test.describe('module-reference', () => {
 
     await tab(stu, 'Messages')
     await expect(stu.getByText('No messages received yet...')).toBeVisible()
+  })
+
+  test("the labels follow the user's language; the data stays as Edrys hands it over", async () => {
+    const stu = await ready(student!)
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+
+    await expect(stu.locator('#badge')).toHaveText('bereit')
+    await expect(stu.getByRole('tab', { name: 'Daten' })).toHaveAttribute('aria-selected', 'true')
+    await expect(field(stu, 'Rolle')).toHaveText('student')
+    await expect(field(stu, 'Konfiguration (Studierende)')).toContainText('"only": "students"')
   })
 
   test('the station sees its own config', async () => {

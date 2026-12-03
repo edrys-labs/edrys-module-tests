@@ -4,10 +4,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -71,5 +73,16 @@ test.describe('module-hardware-control', () => {
       await expect.poll(() => moduleTheme(st)).toBe(theme)
       await expect.poll(() => moduleBackground(st)).toBe(THEME_BACKGROUND[theme])
     }
+  })
+
+  test("the controls follow the user's language", async () => {
+    const st = await ready(station!)
+    await expect(st.locator('#status-text')).toHaveText('Connected')
+
+    await setUserLanguage(station!, 'de')
+    await expect.poll(() => moduleLanguage(st)).toBe('de')
+    await expect(st.getByRole('button', { name: 'Drücken' })).toBeVisible()
+    // set from the script, so drawn again on the change
+    await expect(st.locator('#status-text')).toHaveText('Verbunden')
   })
 })

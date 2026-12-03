@@ -7,10 +7,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -240,6 +242,17 @@ test.describe('module-iframe', () => {
         THEME_BACKGROUND.light,
       )
     }
+  })
+
+  test("the empty message follows the user's language", async ({ browser }) => {
+    await setModules(teacher!, [{ url: moduleUrl(MODULE, 'index.html') }])
+    student = await addStudent(browser, classUrl)
+    const frame = await moduleFrame(student, MODULE, 30_000, INLINE)
+    await expect(frame.locator('#message')).toContainText('Nothing to show yet', { timeout: SYNC })
+
+    await setUserLanguage(student, 'de')
+    await expect.poll(() => moduleLanguage(frame)).toBe('de')
+    await expect(frame.locator('#message')).toContainText('Noch nichts anzuzeigen')
   })
 
   test('role sections the settings form saves empty fall back to the general config', async ({ browser }) => {

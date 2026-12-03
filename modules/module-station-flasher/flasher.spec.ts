@@ -6,10 +6,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { FakeArduinoOptions, arduino, installFakeArduino } from '../../lib/fake-arduino'
 import { Esp32Artifact, FakeCompileServer, installFakeCompileServer } from '../../lib/fake-compile-server'
@@ -588,5 +590,19 @@ test.describe('module-station-flasher', () => {
       await expect.poll(() => moduleBackground(stu)).toBe(THEME_BACKGROUND[theme])
       await expect.poll(xterm).toBe(theme === 'dark' ? '#14171c' : '#1b2029')
     }
+  })
+
+  test("the status pill follows the viewer's language, not the station's", async ({ browser }) => {
+    s = await setup(browser)
+    const st = await ready(s.station)
+    const stu = await ready(s.students[0])
+    await connect(st)
+    await expect(badge(stu)).toHaveText('Running · Arduino Uno · 9600 baud', { timeout: SYNC })
+
+    await setUserLanguage(s.students[0], 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+    await expect(badge(stu)).toHaveText('Läuft · Arduino Uno · 9600 Baud')
+    // the station's browser stays English
+    await expect(badge(st)).toHaveText('Running · Arduino Uno · 9600 baud')
   })
 })

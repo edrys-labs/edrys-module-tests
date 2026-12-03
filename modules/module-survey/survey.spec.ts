@@ -21,6 +21,8 @@ import {
   revealModuleTop,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
+  moduleLanguage,
 } from '../../lib/modules'
 import { setUsername } from '../../lib/edrys'
 
@@ -301,6 +303,21 @@ test.describe('module-survey', () => {
       await expect.poll(() => moduleBackground(stu)).toBe(THEME_BACKGROUND[theme])
       await expect.poll(() => surveyPalette(stu)).toBe(theme)
     }
+  })
+
+  test("the start screen and SurveyJS's own texts follow the user's language", async () => {
+    const stu = await ready(student!)
+    await expect(startButton(stu)).toHaveText('Start Survey')
+
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+    await expect(startButton(stu)).toHaveText('Umfrage starten')
+    // set from JavaScript, so drawn again
+    await expect(stu.locator('#surveySize')).toHaveText('5 Fragen')
+    await expect(stu.locator('#badge')).toHaveText('nicht abgeschickt')
+    // the survey itself is the teacher's
+    await expect(stu.locator('#surveyTitle')).toHaveText('Lab Feedback')
+    expect(await stu.evaluate(() => (0, eval)('currentSurvey').locale)).toBe('de')
   })
 
   test("a student's answers are stored at the station and listed there", async () => {

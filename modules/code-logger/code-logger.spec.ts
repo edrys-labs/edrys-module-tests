@@ -16,10 +16,12 @@ import {
   codeThemes,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { setUsername } from '../../lib/edrys'
 
@@ -558,5 +560,20 @@ test.describe('code-logger', () => {
     const station = await openStation(teacher!, classUrl)
     await sender(station)
     expect(station.page.frames().some((f) => f.url().startsWith(moduleUrl(MODULE)))).toBe(false)
+  })
+
+  test("the controls follow the user's language, the status pill too", async ({ browser }) => {
+    await start(browser)
+    const t = await ready(teacher!)
+    await expect(badge(t)).toHaveText('idle')
+
+    await setUserLanguage(teacher!, 'de')
+    await expect.poll(() => moduleLanguage(t)).toBe('de')
+    await expect(badge(t)).toHaveText('inaktiv')
+    // the hint is replaced, the configured subject is filled in again
+    await expect(t.locator('#subjects')).toHaveText('execute')
+    await button(t, 'Aufzeichnung starten').click()
+    await expect(badge(t)).toHaveText('zeichnet auf')
+    await expect(emptyState(t)).toHaveText('In diesem Raum wurde noch kein Code ausgeführt. Warte…')
   })
 })

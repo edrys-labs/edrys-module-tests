@@ -11,6 +11,7 @@ import {
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -815,5 +816,36 @@ test.describe('module-blockly-duino-v2', () => {
     }
     // switching keeps the program
     await expect.poll(() => code(t)).toContain('delay(500);')
+  })
+
+  test("the module follows the user's language (it reloads), and the program stays", async () => {
+    await addModule(teacher!, { code: delayXml(1111) })
+    let t = await ready(teacher!)
+    await expect.poll(() => code(t), { timeout: SYNC }).toContain('delay(1111);')
+
+    await setUserLanguage(teacher!, 'de')
+    // the language files load with the page, so the frame is looked up again after its reload
+    await expect
+      .poll(async () => (await moduleFrame(teacher!, MODULE)).locator('.blocklyTreeLabel', { hasText: 'Logik' }).count().catch(() => 0), {
+        timeout: 60_000,
+      })
+      .toBeGreaterThan(0)
+    t = await ready(teacher!)
+    await expect(t.locator('#runButton')).toHaveAccessibleName('Ausführen')
+    await expect(t.getByRole('status')).toHaveText('gespeichert')
+    await expect.poll(() => code(t), { timeout: SYNC }).toContain('delay(1111);')
+
+    // Ukrainian too, which upstream BlocklyDuino did not ship; the app is German now
+    await teacher!.page.getByRole('button', { name: 'Benutzermenü' }).click()
+    await teacher!.page.locator('#user-menu-language').selectOption('uk')
+    await teacher!.page.keyboard.press('Escape')
+    await expect
+      .poll(async () => (await moduleFrame(teacher!, MODULE)).locator('.blocklyTreeLabel', { hasText: 'Логіка' }).count().catch(() => 0), {
+        timeout: 60_000,
+      })
+      .toBeGreaterThan(0)
+    t = await ready(teacher!)
+    await expect(t.locator('#runButton')).toHaveAccessibleName('Виконати')
+    await expect.poll(() => code(t), { timeout: SYNC }).toContain('delay(1111);')
   })
 })

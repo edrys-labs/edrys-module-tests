@@ -1,6 +1,16 @@
 import { Browser, BrowserContext, Frame, expect, test } from '@playwright/test'
 import { Session, closeSessions, createClass, enterRoom, joinClass, openStation, setModules, stationRoom } from '../../lib/edrys'
-import { THEME_BACKGROUND, moduleBackground, moduleFrame, moduleTheme, moduleUrl, serveModules, setClassroomTheme } from '../../lib/modules'
+import {
+  THEME_BACKGROUND,
+  moduleBackground,
+  moduleFrame,
+  moduleLanguage,
+  moduleTheme,
+  moduleUrl,
+  serveModules,
+  setClassroomTheme,
+  setUserLanguage,
+} from '../../lib/modules'
 import { installFakePyxterm, pty } from '../../lib/fake-pyxterm'
 import { terminalText } from '../../lib/xterm'
 
@@ -170,5 +180,18 @@ test.describe('module-serial-plotter', () => {
     const light = await ink()
     await setClassroomTheme(student!, 'dark')
     await expect.poll(ink).not.toBe(light)
+  })
+
+  test("the status and the empty notice follow the user's language, for that user only", async ({ browser }) => {
+    const { st, stu } = await setup(browser)
+    await expect(pill(stu)).toHaveText('Waiting for data')
+
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+    await expect(pill(stu)).toHaveText('Warte auf Daten')
+    await expect(empty(stu)).toContainText('Noch keine Daten')
+    await expect(stu.locator('#clear')).toHaveAttribute('aria-label', 'Plot auf diesem Bildschirm leeren')
+
+    await expect(pill(st)).toHaveText('Waiting for data')
   })
 })

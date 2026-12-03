@@ -16,10 +16,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { FakeMediaOptions, installFakeMedia, media } from '../../lib/fake-media'
 import { FakePeerServer } from '../../lib/fake-peerjs'
@@ -325,6 +327,19 @@ test.describe('module-streaming', () => {
     await expect(loaderText(st)).toHaveText('Both video and audio are disabled in station config', {
       timeout: 15_000,
     })
+  })
+
+  test("the controls and the status follow the user's language", async ({ browser }) => {
+    await setup(browser, [{ video: false, audio: false }], { student: false })
+    const st = await ready(station!)
+    await expect(badge(st)).toHaveText('no stream', { timeout: 15_000 })
+
+    await setUserLanguage(station!, 'de')
+    await expect.poll(() => moduleLanguage(st)).toBe('de')
+    await expect(st.getByRole('button', { name: 'Stream neu verbinden' })).toBeVisible()
+    // set from the script, so drawn again on the change
+    await expect(badge(st)).toHaveText('kein Stream')
+    await expect(loaderText(st)).toHaveText('Video und Audio sind in der Stationskonfiguration beide ausgeschaltet')
   })
 
   test('the websocket method streams through the relay, camera switches included', async ({ browser, browserName }) => {

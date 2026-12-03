@@ -1,6 +1,14 @@
 import { Browser, BrowserContext, Frame, expect, test } from '@playwright/test'
 import { Session, closeSessions, closeSideMenu, createClass, enterRoom, inPeer, joinClass, setModules } from '../../lib/edrys'
-import { moduleFrame, moduleTheme, moduleUrl, serveModules, setClassroomTheme } from '../../lib/modules'
+import {
+  moduleFrame,
+  moduleLanguage,
+  moduleTheme,
+  moduleUrl,
+  serveModules,
+  setClassroomTheme,
+  setUserLanguage,
+} from '../../lib/modules'
 import { setUsername } from '../../lib/edrys'
 
 /**
@@ -349,6 +357,20 @@ test.describe('module-whiteboard', () => {
       await expect(frame.locator('.excalidraw')).toHaveClass(theme === 'dark' ? /theme--dark/ : /^(?!.*theme--dark)/)
       expect(await badgeBackground()).toBe(pill)
     }
+    expect(await shapes(teacher!)).toEqual([RECTANGLE])
+  })
+
+  test("the badge and Excalidraw's own UI follow the user's language and keep the drawing", async () => {
+    await addModule(teacher!, null)
+    const frame = await ready(teacher!)
+    await drawRectangle(teacher!)
+    await expect(badge(frame)).toHaveText('Only you see this board')
+
+    await setUserLanguage(teacher!, 'de')
+    // Excalidraw puts its own locale (de-DE) on <html lang>
+    await expect.poll(() => moduleLanguage(frame)).toMatch(/^de/)
+    await expect(badge(frame)).toHaveText('Nur du siehst dieses Board')
+    await expect(frame.getByTestId('toolbar-rectangle')).toHaveAttribute('aria-label', 'Rechteck')
     expect(await shapes(teacher!)).toEqual([RECTANGLE])
   })
 })

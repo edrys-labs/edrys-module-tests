@@ -7,10 +7,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 
 /**
@@ -329,6 +331,23 @@ test.describe('module-avr8js', () => {
     await expect.poll(() => hexi.files.length, { timeout: SYNC }).toBe(2)
 
     expect(hexi.files).toEqual([[], [{ name: 'libraries.txt', content: 'Adafruit SSD1306' }]])
+  })
+
+  test("the status, the buttons and the waiting note follow the user's language, for that user only", async ({ browser }) => {
+    await setup(teacher!)
+    student = await addStudent(browser, classUrl)
+    const t = await ready(teacher!)
+    const stu = await ready(student)
+    await expect(badge(t)).toHaveText('idle')
+
+    await setUserLanguage(teacher!, 'de')
+    await expect.poll(() => moduleLanguage(t)).toBe('de')
+    await expect(badge(t)).toHaveText('bereit')
+    await expect(stdout(t)).toHaveText('Warte auf Code von einem Editor-Modul (Betreff execute)…')
+    await expect(t.locator('#send')).toHaveText('Senden')
+
+    await expect(badge(stu)).toHaveText('idle')
+    await expect(stdout(stu)).toHaveText(WAITING)
   })
 
   test('without a circuit, the module says where to configure one', async () => {

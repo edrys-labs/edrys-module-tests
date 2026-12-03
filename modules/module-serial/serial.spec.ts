@@ -13,10 +13,12 @@ import {
   THEME_BACKGROUND,
   moduleBackground,
   moduleFrame,
+  moduleLanguage,
   moduleTheme,
   moduleUrl,
   serveModules,
   setClassroomTheme,
+  setUserLanguage,
 } from '../../lib/modules'
 import { installFakeSerial, serial } from '../../lib/fake-serial'
 
@@ -189,6 +191,19 @@ test.describe('module-serial', () => {
     } finally {
       await closeSessions(late)
     }
+  })
+
+  test("the status follows the user's language, for that user only", async () => {
+    const st = await ready(station!)
+    const stu = await ready(student!)
+
+    await setUserLanguage(student!, 'de')
+    await expect.poll(() => moduleLanguage(stu)).toBe('de')
+    await expect(badge(stu)).toHaveText('nicht verbunden')
+
+    // the station's status reaches the student in German
+    await connect(st)
+    await expect(badge(stu)).toHaveText(`verbunden · ${BAUD} Baud`, { timeout: SYNC })
   })
 
   test("the module follows the classroom's light or dark theme, the terminal stays dark", async () => {
