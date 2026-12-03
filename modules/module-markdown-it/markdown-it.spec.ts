@@ -287,6 +287,8 @@ test.describe('module-markdown-it', () => {
       await setUserLanguage(student, 'de')
       await expect.poll(() => moduleLanguage(stu)).toBe('de')
       await expect(stu.locator('.error')).toContainText('Markdown-IT konnte den Inhalt nicht darstellen')
+      // non-ASCII survives the page's data: URL
+      await expect(stu.locator('.error')).toContainText('prüfe')
       // the reason stays in the message
       await expect(stu.locator('.error')).toContainText('cdn.jsdelivr.net')
     })

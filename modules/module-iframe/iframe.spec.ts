@@ -253,6 +253,12 @@ test.describe('module-iframe', () => {
     await setUserLanguage(student, 'de')
     await expect.poll(() => moduleLanguage(frame)).toBe('de')
     await expect(frame.locator('#message')).toContainText('Noch nichts anzuzeigen')
+
+    // Cyrillic survives the page's data: URL; the app is German now
+    await student.page.getByRole('button', { name: 'Benutzermenü' }).click()
+    await student.page.locator('#user-menu-language').selectOption('uk')
+    await student.page.keyboard.press('Escape')
+    await expect(frame.locator('#message')).toContainText('Поки нічого показати')
   })
 
   test('role sections the settings form saves empty fall back to the general config', async ({ browser }) => {

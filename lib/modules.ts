@@ -175,11 +175,20 @@ export async function revealModuleTop(frame: Frame) {
  * `data:` URL, so their frame URL does not start with the module URL. For those, pass `inline`: text that
  * occurs in the module's HTML (e.g. a string from its script), which identifies the `data:` frame.
  */
+// The HTML of a data: URL; a malformed one decodes to ''.
+function decodeData(url: string): string {
+  try {
+    return decodeURIComponent(url)
+  } catch {
+    return ''
+  }
+}
+
 export async function moduleFrame(s: Session, name: string, timeout = 30_000, inline?: string): Promise<Frame> {
   const prefixes = [moduleUrl(name), moduleUrl(name, '', { secure: true })]
-  // edrys-Lite encodes the inlined HTML with escape()
+  // edrys-Lite percent-encodes the inlined HTML as UTF-8
   const matches = (url: string) =>
-    prefixes.some((prefix) => url.startsWith(prefix)) || (!!inline && url.startsWith('data:') && unescape(url).includes(inline))
+    prefixes.some((prefix) => url.startsWith(prefix)) || (!!inline && url.startsWith('data:') && decodeData(url).includes(inline))
   let frame: Frame | undefined
   await expect
     .poll(
