@@ -17,10 +17,12 @@ import { FakeArduinoOptions, arduino, installFakeArduino } from '../../lib/fake-
 import { Esp32Artifact, FakeCompileServer, installFakeCompileServer } from '../../lib/fake-compile-server'
 import { FakeEsp32Options, esp32, installFakeEsp32 } from '../../lib/fake-esp32'
 import { FakeMicroPythonOptions, installFakeMicroPython, micropython } from '../../lib/fake-micropython'
+import { serveCompiler } from '../module-avr-compiler/compiler'
 
 /**
  * module-station-flasher in a real edrys-Lite: students send code (as the
- * editor module does), the station compiles it on a fake compile server and
+ * editor module does), the station compiles it on a fake compile server (or,
+ * with the default compiler: browser, with avr-gcc-wasm from a local build) and
  * flashes a fake Arduino with an STK500 bootloader over fake Web Serial.
  */
 
@@ -32,6 +34,10 @@ const BLINK_HEX = readFileSync(join(__dirname, 'fixtures', 'blink.hex'), 'utf8')
 const MEGA_HEX = readFileSync(join(__dirname, 'fixtures', 'mega-152k.hex'), 'utf8')
 const MEGA = readFileSync(join(__dirname, 'fixtures', 'mega-152k.ino'), 'utf8')
 const MEGA_USB = { usbVendorId: 0x2341, usbProductId: 0x0010 }
+// BLINK built by arduino-cli without -flto (what the browser compiler matches)
+const BLINK_NOLTO_HEX = readFileSync(join(__dirname, '..', 'module-avr-compiler', 'fixtures', 'blink-nolto.hex'), 'utf8')
+// the first browser compile also downloads and compiles the toolchain
+const FIRST_COMPILE = 120_000
 const BLINK = '// e2e:blink\nvoid setup(){Serial.begin(9600);pinMode(13,OUTPUT);}\nvoid loop(){Serial.println("e2e:blink");digitalWrite(13,!digitalRead(13));delay(500);}\n'
 
 // ESP32 results as worker-esp32 sends them, with short images
@@ -114,6 +120,10 @@ interface Setup {
   classUrl: string
 }
 
+/**
+ * Sets up a class with the flasher in a station room. The station compiles on the fake compile server
+ * unless stationConfig sets `compiler` (then also the browser compiler from a local avr-gcc-wasm build).
+ */
 async function setup(
   browser: Browser,
   {
@@ -132,9 +142,12 @@ async function setup(
   studentCount = 1
 ): Promise<Setup> {
   const server = new FakeCompileServer().done('// e2e:blink', BLINK_HEX)
+  const browserCompiler = 'compiler' in stationConfig
+  if (!browserCompiler) stationConfig = { ...stationConfig, compiler: 'server' }
   // the station runs in the teacher's browser, so the fakes go there
   const prepareTeacher = async (context: BrowserContext) => {
     await serveModules(context)
+    if (browserCompiler) await serveCompiler(context)
     if (esp) await installFakeEsp32(context, esp)
     else if (mp) await installFakeMicroPython(context, mp)
     else await installFakeArduino(context, { bootText: 'program started\n', ...board })
@@ -349,11 +362,65 @@ test.describe('module-station-flasher', () => {
     await expect.poll(() => text(stu), { timeout: SYNC }).toContain('leonardo says hi')
   })
 
+  // ---- browser compiler (avr-gcc-wasm, the default for Uno, Nano, Mega) ----
+
+  test("by default an Uno's code is compiled in the station's browser, no compile server involved", async ({ browser }) => {
+    test.setTimeout(240_000)
+    s = await setup(browser, { stationConfig: { compiler: '' } })
+    const st = await ready(s.station)
+    const stu = await ready(s.students[0])
+
+    // the station loads the compiler at its start and doesn't look for a compile server
+    await expect.poll(() => text(st), { timeout: FIRST_COMPILE }).toMatch(/Compiler ready \(\d+\.\d s\)/)
+    expect(await text(st)).not.toContain('Compile server')
+    await st.locator('#settings-btn').click()
+    await expect(st.locator('#server')).toBeHidden()
+    await connect(st)
+
+    await upload(stu, BLINK)
+    await expect(badge(stu)).toHaveText(/Flashing your code · \d+ %|Running/, { timeout: FIRST_COMPILE })
+    await expect(badge(stu)).toHaveText('Running · Arduino Uno · 9600 baud', { timeout: SYNC })
+    // the board holds exactly what arduino-cli builds (without LTO)
+    expect(await arduino(st).flashed()).toBe(programHex(BLINK_NOLTO_HEX))
+    expect(s.server.requests).toHaveLength(0)
+    expect(s.server.healthChecks).toBe(0)
+    await expect.poll(() => text(stu), { timeout: SYNC }).toContain('program started')
+  })
+
+  test('a browser compile error reaches the student with file and line, and nothing is flashed', async ({ browser }) => {
+    test.setTimeout(240_000)
+    s = await setup(browser, { stationConfig: { compiler: 'browser', board: 'Arduino Nano' } })
+    const st = await ready(s.station)
+    const stu = await ready(s.students[0])
+    await connect(st)
+
+    await upload(stu, 'void setup() {\n  pinMode(13, OUTPUT)\n}\nvoid loop() {}\n')
+    await expect(badge(stu)).toHaveText(/Compile error in .*'s code/, { timeout: FIRST_COMPILE })
+    const out = await text(stu)
+    // paths as the compile server shows them: <sketch folder>/<file>:line:column
+    expect(out).toMatch(/sketch\/sketch\.ino:3:1: error: expected ';' before '}' token/)
+    expect(out).toContain('the board still runs the previous program')
+    expect(await arduino(st).uploads()).toBe(0)
+    expect(s.server.requests).toHaveLength(0)
+  })
+
+  test('a compiler that cannot be loaded is reported at the station and on upload', async ({ browser }) => {
+    s = await setup(browser, { stationConfig: { compiler: 'browser', compilerUrl: moduleUrl('no-such-compiler', 'compiler.js') } })
+    const st = await ready(s.station)
+    const stu = await ready(s.students[0])
+    await expect.poll(() => text(st), { timeout: SYNC }).toContain('The compiler could not be loaded')
+    await connect(st)
+
+    await upload(stu, BLINK)
+    await expect(badge(stu)).toHaveText('Compiler problem', { timeout: SYNC })
+    expect(await arduino(st).uploads()).toBe(0)
+  })
+
   // ---- ESP32 (fake board + fake esptool-js, lib/fake-esp32.ts) --------------
 
   test('a classic ESP32 devkit is flashed with esptool-js and runs the program', async ({ browser }) => {
-    // no baud set: ESP32 boards default to 115200
-    s = await setup(browser, { stationConfig: { board: 'ESP32 (classic devkit)' }, esp: { kind: 'classic' } })
+    // no baud set: ESP32 boards default to 115200; compiler: browser doesn't apply to ESP32
+    s = await setup(browser, { stationConfig: { board: 'ESP32 (classic devkit)', compiler: 'browser' }, esp: { kind: 'classic' } })
     s.server.esp32('// e2e:esp32', CLASSIC_ART)
     const st = await ready(s.station)
     const stu = await ready(s.students[0])
@@ -366,6 +433,7 @@ test.describe('module-station-flasher', () => {
     expect(s.server.requests[0].fqbn).toBe('esp32:esp32:esp32')
     // every image at its address; the board started it (the module's own reset)
     expect(await esp32(st).flashed()).toEqual(flashedMap(CLASSIC_ART))
+    expect(await text(st)).not.toContain('Loading the compiler')
     expect(await esp32(st).state()).toMatchObject({ mode: 'program', uploads: 1, openPort: 'uart' })
     await expect.poll(() => text(stu), { timeout: SYNC }).toContain("uploaded")
 
