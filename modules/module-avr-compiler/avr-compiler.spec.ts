@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Session, closeSessions, createClass, enterRoom, joinClass, openStation, setModules, stationRoom } from '../../lib/edrys'
 import { moduleFrame, moduleUrl, serveModules } from '../../lib/modules'
 import { FakeArduinoOptions, arduino, installFakeArduino } from '../../lib/fake-arduino'
-import { serveCompiler } from './compiler'
+import { PUBLISHED_COMPILER, serveCompiler } from './compiler'
 
 /**
  * module-avr-compiler in a real edrys-Lite: students send code (as the editor
@@ -72,12 +72,16 @@ interface Setup {
   student: Session
 }
 
-async function setup(browser: Browser, { stationConfig = {}, board = {} }: { stationConfig?: object; board?: FakeArduinoOptions } = {}): Promise<Setup> {
+async function setup(
+  browser: Browser,
+  { stationConfig = {}, board = {}, prepare }: { stationConfig?: object; board?: FakeArduinoOptions; prepare?: (context: BrowserContext) => Promise<void> } = {}
+): Promise<Setup> {
   // the station runs in the teacher's browser, so the fake board goes there
   const prepareTeacher = async (context: BrowserContext) => {
     await serveModules(context)
     await serveCompiler(context)
     await installFakeArduino(context, { bootText: 'program started\n', ...board })
+    await prepare?.(context)
   }
   const { teacher, classUrl } = await createClass(browser, prepareTeacher)
   await setModules(teacher, [{ url: moduleUrl(MODULE), stationConfig }])
@@ -158,5 +162,26 @@ test.describe('module-avr-compiler', () => {
     s = await setup(browser, { stationConfig: { compilerUrl: moduleUrl('no-such-compiler', 'compiler.js') } })
     const st = await ready(s.station)
     await expect.poll(() => text(st), { timeout: SYNC }).toContain('The compiler could not be loaded')
+  })
+
+  test('after a failed compiler download, the next upload loads it again', async ({ browser }) => {
+    let failed = false
+    // the station's first request for compiler.js fails, as on a short network drop
+    const prepare = (context: BrowserContext) =>
+      context.route(`${PUBLISHED_COMPILER}compiler.js`, (route) => {
+        if (failed) return route.fallback()
+        failed = true
+        return route.fulfill({ status: 503 })
+      })
+    s = await setup(browser, { prepare })
+    const st = await ready(s.station)
+    const stu = await ready(s.student)
+    await expect.poll(() => text(st), { timeout: SYNC }).toContain('The compiler could not be loaded')
+    await connect(st)
+
+    await upload(stu, BLINK)
+    await expect(badge(stu)).toHaveText(/Flashing your code · \d+ %|Running/, { timeout: FIRST_COMPILE })
+    await expect(badge(stu)).toHaveText('Running · Arduino Uno · 9600 baud', { timeout: SYNC })
+    expect(await arduino(st).flashed()).toBe(programHex(BLINK_HEX))
   })
 })
