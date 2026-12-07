@@ -373,8 +373,7 @@ test.describe('module-station-flasher', () => {
     // the station loads the compiler at its start and doesn't look for a compile server
     await expect.poll(() => text(st), { timeout: FIRST_COMPILE }).toMatch(/Compiler ready \(\d+\.\d s\)/)
     expect(await text(st)).not.toContain('Compile server')
-    await st.locator('#settings-btn').click()
-    await expect(st.locator('#server')).toBeHidden()
+    await expect(st.locator('#settings-btn')).toBeHidden()
     await connect(st)
 
     await upload(stu, BLINK)
