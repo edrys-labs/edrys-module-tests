@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Session, closeSessions, createClass, enterRoom, joinClass, openStation, setModules, stationRoom } from '../../lib/edrys'
 import {
   THEME_BACKGROUND,
+  countIgnored,
   moduleBackground,
   moduleFrame,
   moduleLanguage,
@@ -671,5 +672,32 @@ test.describe('module-station-flasher', () => {
     await expect(badge(stu)).toHaveText('Läuft · Arduino Uno · 9600 Baud')
     // the station's browser stays English
     await expect(badge(st)).toHaveText('Running · Arduino Uno · 9600 baud')
+  })
+
+  test("a blocked student's code and keystrokes never reach the board and they are told once; a teacher still uploads", async ({ browser }) => {
+    s = await setup(browser, { stationConfig: { enable: { student: false, teacher: true } } })
+    const ignored = countIgnored(s.station, 'station-flasher')
+    const st = await ready(s.station)
+    const stu = await ready(s.students[0])
+    await connect(st)
+    await expect(badge(stu)).toHaveText('Running · Arduino Uno · 9600 baud', { timeout: SYNC })
+
+    // an upload and two keystrokes, within the 5 s the station waits between notices
+    await upload(stu, BLINK)
+    const input = stu.locator('.xterm-helper-textarea')
+    await input.focus()
+    await input.pressSequentially('hi')
+    await expect.poll(ignored, { timeout: SYNC }).toBe(3)
+    expect(s.server.requests).toHaveLength(0)
+    expect(await arduino(st).uploads()).toBe(0)
+    expect(await arduino(st).written()).toBe('')
+    const notice = 'you may not upload code or type to this board'
+    await expect.poll(() => text(stu), { timeout: SYNC }).toContain(notice)
+    expect((await text(stu)).split(notice).length - 1).toBe(1)
+
+    // the station allows teachers
+    await enterRoom(s.teacher, await stationRoom(s.station))
+    await upload(await ready(s.teacher), BLINK)
+    await expect.poll(() => arduino(st).uploads(), { timeout: SYNC }).toBe(1)
   })
 })

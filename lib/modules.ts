@@ -201,3 +201,15 @@ export async function moduleFrame(s: Session, name: string, timeout = 30_000, in
     .toBe(true)
   return frame!
 }
+
+/**
+ * Count the station's "<prefix>: ignored …" warnings (the module logs one per message it refuses).
+ * Messages from one peer arrive in order, so once the count is reached every blocked message was handled.
+ */
+export function countIgnored(s: Session, prefix: string): () => number {
+  let count = 0
+  s.page.on('console', (m) => {
+    if (m.type() === 'warning' && m.text().startsWith(`${prefix}: ignored `)) count++
+  })
+  return () => count
+}

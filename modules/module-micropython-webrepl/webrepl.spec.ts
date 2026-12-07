@@ -13,6 +13,7 @@ import {
 } from '../../lib/edrys'
 import {
   THEME_BACKGROUND,
+  countIgnored,
   moduleBackground,
   moduleFrame,
   moduleLanguage,
@@ -512,6 +513,37 @@ test.describe('module-micropython-webrepl', () => {
       await expect(stu.locator('#hint')).toBeHidden({ timeout: SYNC })
       await clickConnect(st)
       await expect.poll(() => board.open, { timeout: SYNC }).toBe(1)
+    })
+  })
+
+  test.describe('with students not allowed to control', () => {
+    test.beforeEach(async ({ browser }) => {
+      await startClass(browser, { websocket: board.url, enable: { student: false, teacher: true } })
+    })
+
+    test("a blocked student's typing and code never reach the board and they are told once; a teacher still runs code", async () => {
+      const ignored = countIgnored(station!, 'webrepl')
+      const st = await ready(station!)
+      const stu = await ready(student!)
+      await connectAndLogin(st)
+      await expect(badge(stu)).toHaveText('connected', { timeout: SYNC })
+
+      // three keystrokes and a run, within the 5 s the station waits between notices
+      await typeInto(stu, 'ab')
+      await send(stu, 'execute', 'print("blocked")\n')
+      await expect.poll(ignored, { timeout: SYNC }).toBe(4)
+      expect(board.lines).not.toContain('ab')
+      expect(board.executed).toEqual([])
+      const notice = 'you may not type or run code on this board'
+      await expect.poll(() => text(stu), { timeout: SYNC }).toContain(notice)
+      expect((await text(stu)).split(notice).length - 1).toBe(1)
+
+      // the station allows teachers
+      await enterRoom(teacher!, await stationRoom(station!))
+      await send(await ready(teacher!), 'execute', 'print("teacher")\n')
+      await expect
+        .poll(() => board.executed, { timeout: SYNC })
+        .toEqual([{ file: 'temp_code.py', code: 'print("teacher")\n' }])
     })
   })
 

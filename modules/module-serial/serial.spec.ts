@@ -11,6 +11,7 @@ import {
 } from '../../lib/edrys'
 import {
   THEME_BACKGROUND,
+  countIgnored,
   moduleBackground,
   moduleFrame,
   moduleLanguage,
@@ -217,5 +218,45 @@ test.describe('module-serial', () => {
       await expect.poll(() => moduleBackground(stu)).toBe(THEME_BACKGROUND[theme])
       await expect.poll(xterm).toBe(theme === 'dark' ? '#14171c' : '#1b2029')
     }
+  })
+})
+
+test.describe('module-serial, students not allowed to control', () => {
+  let teacher: Session | undefined
+  let station: Session | undefined
+  let student: Session | undefined
+
+  test.afterEach(async () => {
+    await closeSessions(teacher, student)
+    teacher = station = student = undefined
+  })
+
+  test("a blocked student's input never reaches the device and they are told once; a teacher still writes", async ({ browser }) => {
+    const created = await createClass(browser, prepare)
+    teacher = created.teacher
+    await setModules(teacher, [
+      { url: moduleUrl(MODULE), stationConfig: { baud: BAUD, enable: { student: false, teacher: true } } },
+    ])
+    station = await openStation(teacher, created.classUrl)
+    const ignored = countIgnored(station, 'serial')
+    student = await addStudent(browser, created.classUrl, station)
+    const st = await ready(station)
+    const stu = await ready(student)
+    await connect(st)
+    await expect(badge(stu)).toHaveText(`connected · ${BAUD} baud`, { timeout: SYNC })
+
+    // three keystrokes, within the 5 s the station waits between notices
+    await typeInto(stu, 'ab')
+    await stu.locator('.xterm-helper-textarea').press('Enter')
+    await expect.poll(ignored, { timeout: SYNC }).toBe(3)
+    expect(await serial(st).written()).toBe('')
+    const notice = 'you may not write to this device'
+    await expect.poll(() => text(stu), { timeout: SYNC }).toContain(notice)
+    expect((await text(stu)).split(notice).length - 1).toBe(1)
+
+    // the station allows teachers
+    await enterRoom(teacher, await stationRoom(station))
+    await typeInto(await ready(teacher), 'ok')
+    await expect.poll(() => serial(st).written(), { timeout: SYNC }).toBe('ok')
   })
 })
