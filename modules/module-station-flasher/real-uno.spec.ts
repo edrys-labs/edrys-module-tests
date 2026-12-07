@@ -9,12 +9,12 @@ import { serveCompiler } from './compiler'
  * output comes back to the student. Chrome needs one click on "Connect board"
  * and the board picked in its list, so this runs headed and only on request:
  *
- *   REAL_UNO=1 npx playwright test modules/module-avr-compiler/real-uno.spec.ts --project=chromium --headed
+ *   REAL_UNO=1 npx playwright test modules/module-station-flasher/real-uno.spec.ts --project=chromium --headed
  *
  * The compiler comes from the local avr-gcc-wasm build; PUBLISHED_COMPILER=1 uses the published one.
  */
 
-const MODULE = 'module-avr-compiler'
+const MODULE = 'module-station-flasher'
 const MARK = `real-uno-${Date.now() % 100000}`
 const SKETCH = `// counts and blinks
 int n = 0;

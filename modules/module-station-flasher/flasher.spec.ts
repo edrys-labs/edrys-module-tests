@@ -17,7 +17,7 @@ import { FakeArduinoOptions, arduino, installFakeArduino } from '../../lib/fake-
 import { Esp32Artifact, FakeCompileServer, installFakeCompileServer } from '../../lib/fake-compile-server'
 import { FakeEsp32Options, esp32, installFakeEsp32 } from '../../lib/fake-esp32'
 import { FakeMicroPythonOptions, installFakeMicroPython, micropython } from '../../lib/fake-micropython'
-import { serveCompiler } from '../module-avr-compiler/compiler'
+import { serveCompiler } from './compiler'
 
 /**
  * module-station-flasher in a real edrys-Lite: students send code (as the
@@ -35,7 +35,7 @@ const MEGA_HEX = readFileSync(join(__dirname, 'fixtures', 'mega-152k.hex'), 'utf
 const MEGA = readFileSync(join(__dirname, 'fixtures', 'mega-152k.ino'), 'utf8')
 const MEGA_USB = { usbVendorId: 0x2341, usbProductId: 0x0010 }
 // BLINK built by arduino-cli without -flto (what the browser compiler matches)
-const BLINK_NOLTO_HEX = readFileSync(join(__dirname, '..', 'module-avr-compiler', 'fixtures', 'blink-nolto.hex'), 'utf8')
+const BLINK_NOLTO_HEX = readFileSync(join(__dirname, 'fixtures', 'blink-nolto.hex'), 'utf8')
 // the first browser compile also downloads and compiles the toolchain
 const FIRST_COMPILE = 120_000
 const BLINK = '// e2e:blink\nvoid setup(){Serial.begin(9600);pinMode(13,OUTPUT);}\nvoid loop(){Serial.println("e2e:blink");digitalWrite(13,!digitalRead(13));delay(500);}\n'

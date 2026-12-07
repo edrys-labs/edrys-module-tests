@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { MODULES_DIR, servePublished } from '../../lib/modules'
 
-/** Where module-avr-compiler loads the compiler from by default (its COMPILER_URL without compiler.js). */
+/** Where module-station-flasher loads the compiler from by default (its COMPILER_URL without compiler.js). */
 export const PUBLISHED_COMPILER = 'https://edrys-labs.github.io/avr-gcc-wasm/v1/'
 
 /** A local avr-gcc-wasm build (./build-all.sh there), next to the modules folder unless AVR_GCC_WASM_DIST says otherwise. */
