@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Session, closeSessions, createClass, enterRoom, joinClass, openStation, setModules, stationRoom } from '../../lib/edrys'
 import { moduleFrame, moduleUrl, serveModules } from '../../lib/modules'
 import { FakeArduinoOptions, arduino, installFakeArduino } from '../../lib/fake-arduino'
+import { serveCompiler } from './compiler'
 
 /**
  * module-avr-compiler in a real edrys-Lite: students send code (as the editor
@@ -75,6 +76,7 @@ async function setup(browser: Browser, { stationConfig = {}, board = {} }: { sta
   // the station runs in the teacher's browser, so the fake board goes there
   const prepareTeacher = async (context: BrowserContext) => {
     await serveModules(context)
+    await serveCompiler(context)
     await installFakeArduino(context, { bootText: 'program started\n', ...board })
   }
   const { teacher, classUrl } = await createClass(browser, prepareTeacher)
@@ -149,5 +151,12 @@ test.describe('module-avr-compiler', () => {
     await expect(badge(stu)).toHaveText(/Flashing your code · \d+ %|Running/, { timeout: FIRST_COMPILE })
     await expect(badge(stu)).toHaveText('Running · Arduino Uno · 9600 baud', { timeout: SYNC })
     expect(await arduino(st).flashed()).toBe(programHex(SERVO_HEX))
+  })
+
+  test('stationConfig compilerUrl replaces the published compiler', async ({ browser }) => {
+    // the published URL is served (serveCompiler), so only the setting can make loading fail
+    s = await setup(browser, { stationConfig: { compilerUrl: moduleUrl('no-such-compiler', 'compiler.js') } })
+    const st = await ready(s.station)
+    await expect.poll(() => text(st), { timeout: SYNC }).toContain('The compiler could not be loaded')
   })
 })

@@ -1,6 +1,7 @@
 import { Frame, expect, test } from '@playwright/test'
 import { closeSessions, createClass, enterRoom, joinClass, openStation, setModules, stationRoom } from '../../lib/edrys'
 import { moduleFrame, moduleUrl, serveModules } from '../../lib/modules'
+import { serveCompiler } from './compiler'
 
 /**
  * With a real Arduino Uno at this computer: the station compiles a student's
@@ -9,6 +10,8 @@ import { moduleFrame, moduleUrl, serveModules } from '../../lib/modules'
  * and the board picked in its list, so this runs headed and only on request:
  *
  *   REAL_UNO=1 npx playwright test modules/module-avr-compiler/real-uno.spec.ts --project=chromium --headed
+ *
+ * The compiler comes from the local avr-gcc-wasm build; PUBLISHED_COMPILER=1 uses the published one.
  */
 
 const MODULE = 'module-avr-compiler'
@@ -32,7 +35,10 @@ test.skip(!process.env.REAL_UNO, 'needs a real Uno and a click: REAL_UNO=1 … -
 
 test('a real Uno: compiled in the browser, flashed, and its serial output reaches the student', async ({ browser }) => {
   test.setTimeout(10 * 60_000)
-  const { teacher, classUrl } = await createClass(browser, serveModules)
+  const { teacher, classUrl } = await createClass(browser, async (context) => {
+    await serveModules(context)
+    if (!process.env.PUBLISHED_COMPILER) await serveCompiler(context)
+  })
   // Web Serial needs a secure context: the module from the test's https origin
   await setModules(teacher, [{ url: moduleUrl(MODULE, '', { secure: true }), stationConfig: { board: 'Arduino Uno' } }])
   const station = await openStation(teacher, classUrl)
